@@ -799,7 +799,7 @@ describe("the 'Quick installation' section (what a stranger from GitHub follows)
 
   it("the first-client steps name screens and buttons the web app really has, and the roles it really offers", () => {
     const ui = (file: string) => readFileSync(resolve(REPO, "frontend/src", file), "utf8");
-    const tenants = ui("pages/TenantsUsersPage.tsx"), people = ui("components/TenantPeoplePanel.tsx"), auditors = ui("components/TenantAuditorsPanel.tsx");
+    const tenants = ui("pages/TenantsPage.tsx"), people = ui("components/TenantPeoplePanel.tsx"), auditors = ui("components/TenantAuditorsPanel.tsx");
     const nav = ui("components/AppShell.tsx"), labels = ui("components/roleLabels.ts");
     // the buttons and menu entries the steps tell you to press
     expect(tenants).toContain(">People</button>"); expect(tenants).toContain(">Auditors</button>");

@@ -55,6 +55,29 @@ describe("ApiClient: the organisation's two-step policy", () => {
   });
 });
 
+describe("ApiClient: whether client leads may invite their own team (off by default)", () => {
+  it("reads it", async () => {
+    const seen = record("get", "/org/client-people-policy", { clientLeadsInvite: false, clientLeads: 3 });
+    expect(await mk().getClientPeoplePolicy()).toEqual({ clientLeadsInvite: false, clientLeads: 3 });
+    expect(seen[0].auth).toBe("Bearer jwt.session");
+  });
+
+  it("sets it, sending only the choice, and returns the new state", async () => {
+    const seen = record("put", "/org/client-people-policy", { clientLeadsInvite: true, clientLeads: 3 });
+    expect((await mk().setClientLeadsInvite(true)).clientLeadsInvite).toBe(true);
+    expect(seen[0].body).toEqual({ clientLeadsInvite: true });
+    await mk().setClientLeadsInvite(false);
+    expect(seen[1].body).toEqual({ clientLeadsInvite: false });
+  });
+
+  it("somebody who isn't an organisation admin is refused (403) without being signed out", async () => {
+    let signedOut = 0;
+    server.use(http.put(`${API_BASE}/org/client-people-policy`, () => apiError(403, "FORBIDDEN_ROLE", "Only an organisation admin can change this.")));
+    await expect(mk({ onUnauthorized: () => { signedOut++; } }).setClientLeadsInvite(true)).rejects.toMatchObject({ status: 403, code: "FORBIDDEN_ROLE" });
+    expect(signedOut).toBe(0);
+  });
+});
+
 describe("ApiClient: 'set up two-step sign-in first' (the organisation requires it)", () => {
   const blocked = () => server.use(http.get(`${API_BASE}/tenants`, () => apiError(403, "MFA_SETUP_REQUIRED", "Your organisation requires two-step sign-in.")));
 

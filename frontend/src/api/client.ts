@@ -1,6 +1,6 @@
 import type {
   AuditLogEntry, AuditSummary, Comment, CommentType, ControlSummary, Dashboard, EvidenceFile, FileSpec,
-  ControlAssignee, OrgUser, Role, Access, CustomRole, RoleList, Permission, MfaStatus, MfaEnrollment, MfaPolicy, OrgMfaPolicy, PlatformSettingsView, SessionResult, SettingsGroup, StorageConnection, StorageOptions, ChoosableStorage, S3Form, Tenant, TemplateSummary, UploadSessionResponse, ApiErrorBody,
+  ControlAssignee, OrgUser, Role, Access, CustomRole, RoleList, Permission, MfaStatus, MfaEnrollment, MfaPolicy, OrgMfaPolicy, ClientPeoplePolicy, PlatformSettingsView, SessionResult, SettingsGroup, StorageConnection, StorageOptions, ChoosableStorage, S3Form, Tenant, TenantOverviewRow, PersonProgress, TemplateSummary, UploadSessionResponse, ApiErrorBody,
 } from "./types";
 
 export class ApiError extends Error {
@@ -110,6 +110,10 @@ export class ApiClient {
 
   // ---- tenants and org ------------------------------------------------------------------------
   listTenants(signal?: AbortSignal) { return this.request<Tenant[]>("GET", "/tenants", undefined, signal); }
+  /** Each client with its people, current cycle and control counts (the firm's staff only, and only the clients they can see). */
+  tenantOverview(signal?: AbortSignal) { return this.request<TenantOverviewRow[]>("GET", "/tenants/overview", undefined, signal); }
+  /** For every client person the asker can see: controls given to them in the client's current cycle, and how many are accepted. */
+  peopleProgress(signal?: AbortSignal) { return this.request<PersonProgress[]>("GET", "/people/progress", undefined, signal); }
   createTenant(name: string, allowedDomains: string[]) { return this.request<Tenant>("POST", "/tenants", { name, allowedDomains }); }
   archiveTenant(tenantId: string) { return this.request<Tenant>("POST", `/tenants/${tenantId}/archive`); }
   reactivateTenant(tenantId: string) { return this.request<Tenant>("POST", `/tenants/${tenantId}/reactivate`); }
@@ -206,6 +210,11 @@ export class ApiClient {
   getMfaPolicy(signal?: AbortSignal) { return this.request<OrgMfaPolicy>("GET", "/org/mfa-policy", undefined, signal); }
   /** Organisation admins only: who must use two-step sign-in. Returns the new state. */
   setMfaPolicy(policy: MfaPolicy) { return this.request<OrgMfaPolicy>("PUT", "/org/mfa-policy", { policy }); }
+
+  /** Organisation admins only: whether a client's lead may invite their own team (off by default). */
+  getClientPeoplePolicy(signal?: AbortSignal) { return this.request<ClientPeoplePolicy>("GET", "/org/client-people-policy", undefined, signal); }
+  /** Organisation admins only: turns that on or off. Returns the new state. */
+  setClientLeadsInvite(clientLeadsInvite: boolean) { return this.request<ClientPeoplePolicy>("PUT", "/org/client-people-policy", { clientLeadsInvite }); }
 
   // ---- server settings (installation owner only) --------------------------------------------------------
   /** Whether the signed-in person is the owner of this installation (any signed-in person may ask about themselves). */

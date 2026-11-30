@@ -138,10 +138,13 @@ export class DemoBackend {
   customRole(id: string): DemoCustomRole | undefined { return this.state.customRoles.find((r) => r.id === id); }
   displayName(user: DemoUser): string { return user.fullName?.trim() || user.email; }
 
-  /** Has this person kept this ability? True unless their custom role took it away (016: app_allows). It can only narrow what a role may do. */
+  /** Has this person kept this ability? True unless their custom role took it away (016: app_allows), or, for inviting and
+   *  managing people, they are a client lead and the organisation has not turned that on (018). It can only narrow what a role may do. */
   allows(user: DemoUser, permission: Permission): boolean {
     const role = user.status === "active" && user.customRoleId ? this.customRole(user.customRoleId) : undefined;
-    return !role || !role.denied.includes(permission);
+    if (role && role.denied.includes(permission)) return false;
+    if (permission === "manage_people" && user.status === "active" && user.role === "tenant_lead" && !this.state.org.clientLeadsInvite) return false;
+    return true;
   }
 
   // ---- who may see what (the row-level security of 001_core, in plain code) -------------------------------------------
@@ -150,6 +153,12 @@ export class DemoBackend {
     if (!this.tenant(tenantId)) return false;
     if (user.tenantId) return user.tenantId === tenantId;
     return user.role === "org_admin" || this.state.auditorAssignments.some((a) => a.userId === user.id && a.tenantId === tenantId);
+  }
+
+  /** Do these two members of staff share at least one assigned client? (017_staff_visibility: shares_a_client_with) */
+  sharesAClient(userId: string, otherId: string): boolean {
+    const mine = this.state.auditorAssignments.filter((a) => a.userId === userId).map((a) => a.tenantId);
+    return this.state.auditorAssignments.some((a) => a.userId === otherId && mine.includes(a.tenantId));
   }
 
   tenantActive(user: DemoUser, tenantId: string): boolean {

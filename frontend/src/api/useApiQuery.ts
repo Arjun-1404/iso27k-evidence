@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "./client";
 
 export interface QueryState<T> {
@@ -8,7 +8,9 @@ export interface QueryState<T> {
   refetch: () => void;
 }
 
-/** Runs `fn` whenever `deps` change, exposing loading/error/data. `fn` receives an AbortSignal that
+/** Runs `fn` whenever `deps` change, exposing loading/error/data. When `deps` change (a different client, say) whatever was
+ *  loaded for the old ones is dropped at once, so a failed request for the new ones can never leave the old answer on screen
+ *  under the new name; a plain refetch keeps the current data until the new answer arrives. `fn` receives an AbortSignal that
  *  is aborted if the component unmounts or `deps` change again before it resolves — this both cancels
  *  the now-pointless network request and, together with the `cancelled` guard below, guarantees state
  *  is never set from a stale response. `fn` is expected to be stable across renders that don't change
@@ -18,8 +20,12 @@ export function useApiQuery<T>(fn: (signal: AbortSignal) => Promise<T>, deps: Re
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const lastDeps = useRef<React.DependencyList>(deps);
 
   const load = useCallback(() => {
+    const previous = lastDeps.current;
+    lastDeps.current = deps;
+    if (previous.length !== deps.length || deps.some((d, i) => !Object.is(d, previous[i]))) setData(null);
     let cancelled = false;
     const controller = new AbortController();
     setLoading(true);

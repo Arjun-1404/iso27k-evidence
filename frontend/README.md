@@ -37,9 +37,11 @@ src/components/dashboard/  The dashboard's pieces: ReadinessRing (the headline f
                 readers); every colour is also named in words, so none carries meaning alone. A tile links to
                 `/controls?control=<id>` or `/my-controls?control=<id>`, which api/useLinkedControl.ts reads.
 src/pages/       One file per route: Login, AcceptInvite, ForgotPassword and ResetPassword (all public),
-                Dashboard, Controls (auditor side), MyControls (tenant side), TenantsUsers (admin),
+                Dashboard, Controls (auditor side), MyControls (tenant side), Tenants (each client's standing and Manage panel),
+                Users (the firm's staff and the client people, organisation admin only),
+                Team (a client lead's own team; offered only while the organisation admin has turned on "client leads may invite their own team"),
                 Integrations, ServerSettings (the install owner's mail / scanner / Google settings),
-                AuditLog, Security (each person's own two-step sign-in settings). When the server stops accepting a signed-in session (it expired,
+                AuditLog, Security (each person's own two-step sign-in settings, and for the organisation admin the organisation's policies, including that switch). When the server stops accepting a signed-in session (it expired,
                 or the password was reset elsewhere) the API client signs the person out and they land
                 on the sign-in page (see onUnauthorized in api/client.ts).
 src/demo/        The live demo's pretend server: a TypeScript class that answers the app's API calls from fictional sample

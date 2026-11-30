@@ -8,10 +8,13 @@ interface AccessValue {
   can: (permission: Permission) => boolean;
   /** The name of the person's custom role, if they have one. */
   customRoleName: string | null;
+  /** Has the server answered yet? (Also true when it could not, and without a provider: then nothing is hidden.) A menu
+   *  link that appears only when an ability is there waits for this, so it doesn't flash up and vanish. */
+  loaded: boolean;
 }
 
 /** Without the provider (a test, or a page shown on its own) nothing is hidden. */
-const NOTHING_DENIED: AccessValue = { can: () => true, customRoleName: null };
+const NOTHING_DENIED: AccessValue = { can: () => true, customRoleName: null, loaded: true };
 const AccessContext = createContext<AccessValue>(NOTHING_DENIED);
 
 /**
@@ -37,10 +40,11 @@ export function AccessProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AccessValue>(() => {
     // An answer belongs to one person: never carry it over to whoever signs in next.
-    const access = state && state.userId === userId ? state.access : null;
-    if (!access || access.denied.length === 0) return { can: () => true, customRoleName: access?.customRole?.name ?? null };
+    const answered = !!state && state.userId === userId;
+    const access = answered ? state.access : null;
+    if (!access || access.denied.length === 0) return { can: () => true, customRoleName: access?.customRole?.name ?? null, loaded: answered };
     const denied = new Set<Permission>(access.denied);
-    return { can: (p) => !denied.has(p), customRoleName: access.customRole?.name ?? null };
+    return { can: (p) => !denied.has(p), customRoleName: access.customRole?.name ?? null, loaded: true };
   }, [state, userId]);
 
   return <AccessContext.Provider value={value}>{children}</AccessContext.Provider>;

@@ -109,7 +109,7 @@ describe("for everyone else", () => {
     server.use(http.get(`${API_BASE}/tenants`, () => json([])));
     await open("/dashboard");
     await waitFor(() => expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page"));
-    expect(screen.getByRole("link", { name: "Users" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Tenants" })).toBeInTheDocument();
   });
 
   it("another kind of refusal doesn't trigger it", async () => {

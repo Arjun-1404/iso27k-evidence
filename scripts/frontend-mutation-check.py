@@ -18,7 +18,7 @@ QR = ["src/components/QrCode.test.tsx"]
 CLIENT = ["src/auth/builtInAuthClient.twoStep.test.ts", "src/auth/builtInAuthClient.test.ts"]
 LOGIN = ["src/pages/LoginPage.twoStep.test.tsx", "src/pages/LoginPage.test.tsx"]
 SEC = ["src/pages/SecurityPage.test.tsx"]
-USERS = ["src/pages/TenantsUsersPage.twoStep.test.tsx", "src/pages/TenantsUsersPage.test.tsx"]
+USERS = ["src/pages/UsersPage.twoStep.test.tsx", "src/pages/UsersPage.test.tsx"]
 API = ["src/api/client.twoStep.test.ts"]
 NAV = ["src/components/AppShell.test.tsx", "src/App.test.tsx"]
 SEC2 = ["src/pages/SecurityPage.password.test.tsx"]
@@ -30,9 +30,53 @@ INT = ["src/pages/IntegrationsPage.test.tsx"]
 CL = ["src/api/client.storage.test.ts"]
 DR = ["src/components/ControlDetailDrawer.test.tsx"]
 SB = ["src/components/saveBlob.test.ts"]
+PAGES = ["src/App.pageAccess.test.tsx"]
+TEN = ["src/pages/TenantsPage.test.tsx"]
+UPG = ["src/pages/UsersPage.test.tsx"]
+DEMO_VIS = ["src/demo/workflow.overview.test.ts"]
+UAQ = ["src/api/useApiQuery.test.tsx"]
+UCA = ["src/api/useCurrentAudit.test.tsx", "src/pages/TenantsPage.test.tsx"]
+CIC = ["src/pages/SecurityPage.clientPeople.test.tsx"]
+TEAM = ["src/pages/TeamPage.test.tsx"]
+ACC = ["src/api/AccessProvider.test.tsx"]
+DEMO_CI = ["src/demo/workflow.clientInvite.test.ts"]
 
 MUTATIONS = [
   # file, name, old, new, tests that must fail
+  # the firm-wide switch "client leads may invite their own team", and the client lead's My team page [client-invite-fe]
+  ("src/pages/security/ClientPeopleCard.tsx", "the switch looks ON whatever the server says [client-invite-fe]", "const on = !!data?.clientLeadsInvite;", "const on = true;", CIC),
+  ("src/pages/security/ClientPeopleCard.tsx", "flipping it always asks for ON [client-invite-fe]", "api.setClientLeadsInvite(!data.clientLeadsInvite)", "api.setClientLeadsInvite(true)", CIC),
+  ("src/pages/security/ClientPeopleCard.tsx", "the switch does not show what was just saved [client-invite-fe]", "      setUpdated(next);\n", "", CIC),
+  ("src/pages/security/ClientPeopleCard.tsx", "the switch can be flipped again while saving [client-invite-fe]", "disabled={busy} onClick={flip}", "onClick={flip}", CIC),
+  ("src/pages/security/ClientPeopleCard.tsx", "a refusal is not explained [client-invite-fe]", "setError(err instanceof ApiError ? err.message : \"Could not save that. Please try again.\");", "setError(\"Could not save that. Please try again.\");", CIC),
+  ("src/pages/security/ClientPeopleCard.tsx", "the count of client leads is wrong when it is on [client-invite-fe]", "? `${count(data.clientLeads)} can do this right now.", "? `${count(0)} can do this right now.", CIC),
+  ("src/pages/SecurityPage.tsx", "anyone is shown (and asked for) the switch [client-invite-fe]", "{status && !mustSetUp && isAdmin && <ClientPeopleCard />}", "{status && !mustSetUp && <ClientPeopleCard />}", CIC),
+  ("src/api/client.ts", "the switch is read from the wrong address [client-invite-fe]", 'this.request<ClientPeoplePolicy>("GET", "/org/client-people-policy"', 'this.request<ClientPeoplePolicy>("GET", "/org/mfa-policy"', APISEC),
+  ("src/api/client.ts", "the switch is saved with the wrong value [client-invite-fe]", '"PUT", "/org/client-people-policy", { clientLeadsInvite }', '"PUT", "/org/client-people-policy", { clientLeadsInvite: true }', APISEC),
+  ("src/api/AccessProvider.tsx", "the menu is told the answer is in before it is [client-invite-fe]", "loaded: answered };\n    const denied", "loaded: true };\n    const denied", ACC),
+  ("src/components/AppShell.tsx", "My team is shown to a client lead who may not invite [client-invite-fe]", ".filter((item) => !item.needs || (accessKnown && can(item.needs)))", ".filter((item) => !item.needs)", TEAM),
+  ("src/components/AppShell.tsx", "My team flashes up before the answer is known [client-invite-fe]", "(accessKnown && can(item.needs))", "can(item.needs)", TEAM),
+  ("src/components/AppShell.tsx", "My team is offered to every client person [client-invite-fe]", 'label: "My team", roles: [...PAGE_ROLES.team], needs: "manage_people" }', 'label: "My team", needs: "manage_people" }', TEAM),
+  ("src/auth/pageAccess.ts", "a contributor can open the My team page [client-invite-fe]", 'team: ["tenant_lead"]', 'team: ["tenant_lead", "contributor"]', TEAM),
+  ("src/components/TenantPeoplePanel.tsx", "a client lead is offered the Client lead role to hand out [client-invite-fe]", 'CLIENT_ROLES.filter((r) => r !== "tenant_lead") : CLIENT_ROLES;', "CLIENT_ROLES : CLIENT_ROLES;", TEAM),
+  ("src/components/TenantPeoplePanel.tsx", "a client lead is given buttons for another lead [client-invite-fe]", 'const mayChange = (u: OrgUser) => !clientLead || u.role !== "tenant_lead";', "const mayChange = (_u: OrgUser) => true;", TEAM),
+  ("src/components/TenantPeoplePanel.tsx", "a client lead can open the access of someone the firm restricted [client-invite-fe]", "!(clientLead && u.customRoleId)", "true", TEAM),
+  ("src/components/TenantPeoplePanel.tsx", "a client lead's page asks for the firm's roles [client-invite-fe]", "(clientLead ? Promise.resolve(null) : api.listRoles(signal))", "api.listRoles(signal)", TEAM),
+  ("src/components/TenantPeoplePanel.tsx", "a client lead who may not invite is not told who does [client-invite-fe]", ': clientLead ? "Your audit firm manages who has access. Ask them to add or change people."', ': clientLead ? "Your role doesn\'t include inviting or changing people."', TEAM),
+  ("src/pages/TeamPage.tsx", "the page tells a client lead who may invite that the firm looks after it [client-invite-fe]", "{loaded && !allowed", "{loaded && allowed", TEAM),
+  # the demo's copy of the switch
+  ("src/demo/backend.ts", "the demo lets client leads invite whatever the switch says [client-invite-fe]", 'user.role === "tenant_lead" && !this.state.org.clientLeadsInvite) return false;', 'user.role === "tenant_lead" && false) return false;', DEMO_CI),
+  ("src/demo/backend.ts", "the demo's switch also takes away a client lead's other abilities [client-invite-fe]", 'if (permission === "manage_people" && user.status', "if (user.status", DEMO_CI),
+  ("src/demo/backend.ts", "the demo's switch stops the firm's own people too [client-invite-fe]", 'user.status === "active" && user.role === "tenant_lead" && !this.state.org.clientLeadsInvite', 'user.status === "active" && !this.state.org.clientLeadsInvite', DEMO_CI),
+  ("src/demo/seed.ts", "the demo starts with the switch ON [client-invite-fe]", "mfaPolicy: \"off\" as const, clientLeadsInvite: false,", "mfaPolicy: \"off\" as const, clientLeadsInvite: true,", DEMO_CI),
+  ("src/demo/routesPeople.ts", "anyone can read the demo's switch [client-invite-fe]", 'handle: ({ api, user }) => {\n        if (user.role !== "org_admin") fail(403, "FORBIDDEN_ROLE", "Only an organisation admin can see or change this setting.");', 'handle: ({ api, user }) => {\n        if (false) fail(403, "FORBIDDEN_ROLE", "Only an organisation admin can see or change this setting.");', DEMO_CI),
+  ("src/demo/routesPeople.ts", "anyone can change the demo's switch [client-invite-fe]", 'if (user.role !== "org_admin") fail(403, "FORBIDDEN_ROLE", "Only an organisation admin can change whether', 'if (false) fail(403, "FORBIDDEN_ROLE", "Only an organisation admin can change whether', DEMO_CI),
+  ("src/demo/routesPeople.ts", "a change of the demo's switch is not logged [client-invite-fe]", '          api.log(user, "org.client_invite_policy_changed", null, "org", api.state.org.id, { from: before, to: on });\n', "", DEMO_CI),
+  ("src/demo/routesPeople.ts", "a change to what the switch already is is logged in the demo [client-invite-fe]", "        if (before !== on) {\n          api.state.org.clientLeadsInvite = on;", "        if (true) {\n          api.state.org.clientLeadsInvite = on;", DEMO_CI),
+  ("src/demo/routesPeople.ts", "a client lead who switches someone off is not told why in the demo [client-invite-fe]", "      handle: ({ api, user, params }) => {\n        refuseClientLeadWhoMayNotManagePeople(api, user);\n        const u = api.user(params.id);\n        if (!u || !canSeeUser(api, user, u) || !canManageUser(api, user, u.tenantId, u.role)) fail(404", "      handle: ({ api, user, params }) => {\n        const u = api.user(params.id);\n        if (!u || !canSeeUser(api, user, u) || !canManageUser(api, user, u.tenantId, u.role)) fail(404", DEMO_CI),
+  ("src/demo/routesPeople.ts", "a client lead who invites is not told why in the demo [client-invite-fe]", "        refuseClientLeadWhoMayNotManagePeople(api, user);\n        const want = resolveRole(api, user, \"tenant\"", "        const want = resolveRole(api, user, \"tenant\"", DEMO_CI),
+  ("src/demo/routesRoles.ts", "the demo does not tell a client lead the screens should hide inviting [client-invite-fe]", 'if (!denied.includes("manage_people") && !api.allows(user, "manage_people")) denied.push("manage_people");', "", DEMO_CI),
+  ("src/demo/routesRoles.ts", "the demo tells it twice [client-invite-fe]", '!denied.includes("manage_people") && !api.allows', "!api.allows", DEMO_CI),
   ("src/components/QrCode.tsx", "no blank border around the QR code", "export const QUIET_ZONE = 4;", "export const QUIET_ZONE = 0;", QR),
   ("src/components/QrCode.tsx", "the QR code is drawn inverted", "if (qr.isDark(r, c))", "if (!qr.isDark(r, c))", QR),
   ("src/components/QrCode.tsx", "the QR code encodes nothing useful", "qr.addData(value);", 'qr.addData("x");', QR),
@@ -69,10 +113,10 @@ MUTATIONS = [
   ("src/pages/SecurityPage.tsx", "turning it off does not ask for the password", "disabled={busy || !password || !code.trim()}", "disabled={busy || !code.trim()}", SEC),
   ("src/pages/SecurityPage.tsx", "cancelling leaves what was typed", "  function go(next: Mode) {\n    setMode(next);\n    setPassword(\"\");\n    setCode(\"\");", "  function go(next: Mode) {\n    setMode(next);", SEC),
 
-  ("src/pages/TenantsUsersPage.tsx", "an admin is offered a reset of their own two-step", "u.id !== me?.userId", "true", USERS),
-  ("src/pages/TenantsUsersPage.tsx", "the reset happens on the first click", "<button onClick={() => setConfirmingReset(u.id)} className=\"text-xs text-gray-500\">Reset two-step</button>", "<button onClick={() => { void api.resetUserMfa(u.id); }} className=\"text-xs text-gray-500\">Reset two-step</button>", USERS),
-  ("src/pages/TenantsUsersPage.tsx", "the two-step column shows for everyone", "u.mfaEnabled !== undefined &&", "true &&", USERS),
-  ("src/pages/TenantsUsersPage.tsx", "reset is offered to people who don't have it on", "{u.mfaEnabled && u.id !== me?.userId", "{u.id !== me?.userId", USERS),
+  ("src/pages/UsersPage.tsx", "an admin is offered a reset of their own two-step", "u.id !== me?.userId", "true", USERS),
+  ("src/pages/UsersPage.tsx", "the reset happens on the first click", "<button onClick={() => setConfirmingReset(u.id)} className=\"text-xs text-gray-500\">Reset two-step</button>", "<button onClick={() => { void api.resetUserMfa(u.id); }} className=\"text-xs text-gray-500\">Reset two-step</button>", USERS),
+  ("src/pages/UsersPage.tsx", "the two-step column shows for everyone", "u.mfaEnabled !== undefined &&", "true &&", USERS),
+  ("src/pages/UsersPage.tsx", "reset is offered to people who don't have it on", "{u.mfaEnabled && u.id !== me?.userId", "{u.id !== me?.userId", USERS),
 
   ("src/api/client.ts", "turning off goes to the wrong address", '"/auth/mfa/disable"', '"/auth/mfa/disabled"', API),
   ("src/api/client.ts", "the admin reset goes to the wrong person's address", "`/users/${userId}/reset-mfa`", "`/users/reset-mfa`", API),
@@ -333,6 +377,67 @@ MUTATIONS = [
   ('src/components/ControlDetailDrawer.tsx', 'an old download error stays when the next try starts [storage-fe]', '    setDownloading(fileId);\n    setDownloadError(null);', '    setDownloading(fileId);', DR),
   ('src/components/saveBlob.ts', 'the download link is left in the page [storage-fe]', '  link.remove();\n', '', SB),
   ('src/components/saveBlob.ts', 'a saved file has no name [storage-fe]', '  link.download = fileName;', '  link.download = "";', SB),
+
+  # who sees which page and which client, and the Tenants overview [rbac-fe]
+  ("src/auth/pageAccess.ts", "a lead auditor is offered the Users page [rbac-fe]", 'users: ["org_admin"]', 'users: ["org_admin", "lead_auditor"]', PAGES),
+  ("src/auth/pageAccess.ts", "a dashboard-only account is offered the Tenants page [rbac-fe]", 'tenants: ["org_admin", "lead_auditor", "auditor", "read_only"]', 'tenants: ["org_admin", "lead_auditor", "auditor", "read_only", "dashboard_only"]', PAGES),
+  ("src/auth/pageAccess.ts", "an auditor is offered the audit log [rbac-fe]", 'auditLog: ["org_admin", "lead_auditor"]', 'auditLog: ["org_admin", "lead_auditor", "auditor"]', PAGES),
+  ("src/auth/pageAccess.ts", "a dashboard-only account is offered Controls [rbac-fe]", 'controls: ["org_admin", "lead_auditor", "auditor", "read_only"]', 'controls: ["org_admin", "lead_auditor", "auditor", "read_only", "dashboard_only"]', PAGES),
+  ("src/components/RequireRole.tsx", "the page guard lets every role in [rbac-fe]", "if (user && !roles.includes(user.role)) {", "if (false) {", PAGES),
+  ("src/components/RequireRole.tsx", "the page guard refuses every role [rbac-fe]", "if (user && !roles.includes(user.role)) {", "if (user) {", PAGES),
+  ("src/App.tsx", "the Users page can be opened by typing its address [rbac-fe]", "<RequireRole roles={PAGE_ROLES.users}><UsersPage /></RequireRole>", "<UsersPage />", PAGES),
+  ("src/App.tsx", "the Tenants page can be opened by typing its address [rbac-fe]", "<RequireRole roles={PAGE_ROLES.tenants}><TenantsPage /></RequireRole>", "<TenantsPage />", PAGES),
+  ("src/App.tsx", "the Controls page can be opened by typing its address [rbac-fe]", "<RequireRole roles={PAGE_ROLES.controls}><ControlsPage /></RequireRole>", "<ControlsPage />", PAGES),
+  ("src/App.tsx", "the audit log can be opened by typing its address [rbac-fe]", "<RequireRole roles={PAGE_ROLES.auditLog}><AuditLogPage /></RequireRole>", "<AuditLogPage />", PAGES),
+  ("src/components/AppShell.tsx", "the menu offers Users to everyone [rbac-fe]", '{ to: "/users", label: "Users", roles: [...PAGE_ROLES.users] },', '{ to: "/users", label: "Users" },', PAGES),
+  ("src/components/AppShell.tsx", "the menu offers Tenants to everyone [rbac-fe]", '{ to: "/tenants", label: "Tenants", roles: [...PAGE_ROLES.tenants] },', '{ to: "/tenants", label: "Tenants" },', PAGES),
+  ("src/components/AppShell.tsx", "the menu offers the audit log to everyone [rbac-fe]", '{ to: "/audit-log", label: "Audit log", roles: [...PAGE_ROLES.auditLog] },', '{ to: "/audit-log", label: "Audit log" },', PAGES),
+  ("src/components/AppShell.tsx", "the menu offers Controls to everyone [rbac-fe]", '{ to: "/controls", label: "Controls", roles: [...PAGE_ROLES.controls] },', '{ to: "/controls", label: "Controls" },', PAGES),
+
+  ("src/pages/TenantsPage.tsx", "Archive is offered to someone who is not the organisation admin [rbac-fe]", "{isAdmin && (archived", "{true && (archived", TEN),
+  ("src/pages/TenantsPage.tsx", "Auditors is offered to someone who is not the organisation admin [rbac-fe]", "{isAdmin && (\n                                <button type=\"button\" aria-pressed={manage.kind === \"auditors\"}", "{true && (\n                                <button type=\"button\" aria-pressed={manage.kind === \"auditors\"}", TEN),
+  ("src/pages/TenantsPage.tsx", "Add tenant is offered to someone who is not the organisation admin [rbac-fe]", "{isAdmin && (\n          <div className=\"flex flex-wrap gap-2\">", "{true && (\n          <div className=\"flex flex-wrap gap-2\">", TEN),
+  # (Not included: opening the Auditors panel for someone who is not the organisation admin. The button that opens it is already hidden, so the
+  # extra check on the panel itself cannot be reached from the screen; the server refuses the request in any case.)
+  ("src/pages/TenantsPage.tsx", "a tenant's row does not select that tenant [rbac-fe]", "    selectTenant(row.tenantId);\n    navigate(\"/dashboard\");", "    navigate(\"/dashboard\");", TEN),
+  ("src/pages/TenantsPage.tsx", "a tenant's row does not open the cycle it shows [rbac-fe]", "if (row.cycle) rememberAudit(row.tenantId, row.cycle.id);", "", TEN),
+  ("src/pages/TenantsPage.tsx", "a tenant's row does not go to the dashboard [rbac-fe]", "    selectTenant(row.tenantId);\n    navigate(\"/dashboard\");", "    selectTenant(row.tenantId);", TEN),
+  ("src/pages/TenantsPage.tsx", "a client with no cycle shows zeros instead of dashes [rbac-fe]", 'const cell = (row: TenantOverviewRow, n: number) => (row.cycle ? n : "–");', "const cell = (row: TenantOverviewRow, n: number) => n;", TEN),
+  ("src/pages/TenantsPage.tsx", "a client with no cycle shows a percentage [rbac-fe]", '{row.cycle ? `${Math.round(row.completionPct)}%` : "–"}', "{`${Math.round(row.completionPct)}%`}", TEN),
+  ("src/pages/TenantsPage.tsx", "overdue is red for every client [rbac-fe]", 'row.cycle && row.overdue > 0 ? "text-red-700 font-semibold" : ""', '"text-red-700 font-semibold"', TEN),
+  ("src/pages/TenantsPage.tsx", "overdue is never red [rbac-fe]", 'row.cycle && row.overdue > 0 ? "text-red-700 font-semibold" : ""', '""', TEN),
+  ("src/pages/TenantsPage.tsx", "the other-cycles count includes the one shown [rbac-fe]", "const others = row.cyclesTotal - 1;", "const others = row.cyclesTotal;", TEN),
+  ("src/pages/TenantsPage.tsx", "invited people are not shown apart from active ones [rbac-fe]", "{row.peopleInvited > 0 && <div", "{false && <div", TEN),
+  ("src/pages/TenantsPage.tsx", "a refused archive shows the server's wording [rbac-fe]", "e.code !== \"INTERNAL\" && e.status !== 403 ? e.message : failureMessage", "e.message", TEN),
+  ("src/pages/TenantsPage.tsx", "an archived client with no cycle can be opened [rbac-fe]", "const canOpen = row.cycle !== null || !archived;", "const canOpen = true;", TEN),
+  ("src/pages/TenantsPage.tsx", "Manage never closes [rbac-fe]", "onClick={() => setManage(open ? null : { tenantId: row.tenantId, kind: \"people\" })}", "onClick={() => setManage({ tenantId: row.tenantId, kind: \"people\" })}", TEN),
+  ("src/pages/TenantsPage.tsx", "the page tells everyone the admin's controls exist [rbac-fe]", '{isAdmin ? ", auditors and archive controls" : ""}', '", auditors and archive controls"', TEN),
+  ("src/components/TenantPeoplePanel.tsx", "how far each person has got is not shown [rbac-fe]", "{progress?.get(u.id) && (", "{false && (", TEN),
+  ("src/pages/UsersPage.tsx", "the client people are not listed under their tenant [rbac-fe]", "const list = peopleByTenant.get(t.tenantId) ?? [];", "const list: PersonProgress[] = [];", UPG),
+  ("src/pages/UsersPage.tsx", "a person's progress is not shown on the Users page [rbac-fe]", "{p.assigned} assigned · {p.accepted} accepted", "", UPG),
+  ("src/pages/UsersPage.tsx", "no link back to Tenants for inviting [rbac-fe]", '<Link to="/tenants" className="font-semibold text-teal-700">Tenants</Link>', "Tenants", UPG),
+  ("src/pages/UsersPage.tsx", "a tenant with no one invited shows an empty gap [rbac-fe]", "No one has been invited yet.", "", UPG),
+
+  ("src/api/useApiQuery.ts", "an old answer stays on screen under a new client's name [rbac-fe]", "if (previous.length !== deps.length || deps.some((d, i) => !Object.is(d, previous[i]))) setData(null);", "", UAQ),
+  ("src/api/useApiQuery.ts", "a refetch blanks the page [rbac-fe]", "if (previous.length !== deps.length || deps.some((d, i) => !Object.is(d, previous[i]))) setData(null);", "setData(null);", UAQ),
+  ("src/api/useCurrentAudit.ts", "an archived client shows an error instead of 'no cycle yet' [rbac-fe]", "not someone else's numbers.\n      if (e instanceof ApiError && e.status === 403) return [];", "not someone else's numbers.\n      if (false) return [];", UCA),
+  ("src/api/useCurrentAudit.ts", "any refusal to create a first cycle is swallowed [rbac-fe]", "not someone else's numbers.\n      if (e instanceof ApiError && e.status === 403) return [];", "not someone else's numbers.\n      return [];", UCA),
+  ("src/api/useCurrentAudit.ts", "a row on the Tenants page cannot choose the cycle to open [rbac-fe]", "export function rememberAudit(tenantId: string, auditId: string) { remember(tenantId, auditId); }", "export function rememberAudit(tenantId: string, auditId: string) { /* */ }", UCA),
+
+  # the demo's copy of the staff-list rule and the overview [rbac-fe]
+  ("src/demo/routesPeople.ts", "a member of staff sees every colleague [rbac-fe]", "viewer.role === \"org_admin\" || target.role === \"org_admin\" || api.sharesAClient(viewer.id, target.id)", "true", DEMO_VIS),
+  ("src/demo/routesPeople.ts", "a member of staff cannot see the organisation admin [rbac-fe]", "viewer.role === \"org_admin\" || target.role === \"org_admin\" || api.sharesAClient(viewer.id, target.id)", "viewer.role === \"org_admin\" || api.sharesAClient(viewer.id, target.id)", DEMO_VIS),
+  ("src/demo/routesPeople.ts", "the client's people can read the firm's staff list [rbac-fe]", "if (!AUDITOR_SIDE_ROLES.includes(viewer.role)) return false;\n  return viewer.role", "return viewer.role", DEMO_VIS),
+  ("src/demo/routesPeople.ts", "a dashboard-only account may ask for the overview [rbac-fe]", 'const OVERVIEW_ROLES: readonly string[] = ["org_admin", "lead_auditor", "auditor", "read_only"];', 'const OVERVIEW_ROLES: readonly string[] = ["org_admin", "lead_auditor", "auditor", "read_only", "dashboard_only"];', DEMO_VIS),
+  ("src/demo/routesPeople.ts", "a client's own people may ask for the overview [rbac-fe]", 'method: "GET", path: "/tenants/overview",\n      handle: ({ api, user }) => {\n        if (!OVERVIEW_ROLES.includes(user.role)) FORBIDDEN();', 'method: "GET", path: "/tenants/overview",\n      handle: ({ api, user }) => {', DEMO_VIS),
+  ("src/demo/routesPeople.ts", "a client's own people may ask how far each person has got [rbac-fe]", 'method: "GET", path: "/people/progress",\n      handle: ({ api, user }) => {\n        if (!OVERVIEW_ROLES.includes(user.role)) FORBIDDEN();', 'method: "GET", path: "/people/progress",\n      handle: ({ api, user }) => {', DEMO_VIS),
+  ("src/demo/routesPeople.ts", "the overview counts people who are switched off [rbac-fe]", 'peopleActive: people.filter((u) => u.status === "active").length,', "peopleActive: people.length,", DEMO_VIS),
+  ("src/demo/routesPeople.ts", "the overview counts controls marked not applicable as not done [rbac-fe]", "notDone: (sum?.applicable ?? 0) - (sum?.accepted ?? 0)", "notDone: sum?.accepted ? 0 : sum?.applicable ?? 0", DEMO_VIS),
+  ("src/demo/routesPeople.ts", "a person's progress counts controls of every cycle [rbac-fe]", "c.auditId === cur.id && c.applicable", "c.applicable", DEMO_VIS),
+  ("src/demo/routesPeople.ts", "assigning an auditor tells a non-admin which staff exist before refusing them [rbac-fe]", '        if (user.role !== "org_admin") FORBIDDEN();\n        const target = api.user(params.userId);', '        const target = api.user(params.userId);', DEMO_VIS),
+  ("src/demo/backend.ts", "two colleagues who share no client are said to share one [rbac-fe]", "return this.state.auditorAssignments.some((a) => a.userId === otherId && mine.includes(a.tenantId));", "return this.state.auditorAssignments.some((a) => a.userId === otherId);", DEMO_VIS),
+  ("src/demo/rules.ts", "a client is shown at its oldest cycle [rbac-fe]", "(a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0)", "(a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0)", DEMO_VIS),
+  ("src/demo/rules.ts", "a client is shown at a closed cycle although one is in progress [rbac-fe]", '(a.status === b.status ? 0 : a.status === "in_progress" ? -1 : 1)', "0", DEMO_VIS),
 ]
 
 def tests_ran(out): return re.search(r"Tests\s+.*\d+\s+(passed|failed)", out) is not None

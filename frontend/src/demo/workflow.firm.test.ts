@@ -310,7 +310,8 @@ describe("the firm inviting and restricting a client's people", () => {
     expect(await refusal(aoife.inviteAuditorUser("a@harbourview.example", undefined, clientRole.id))).toMatchObject({ status: 400, code: "INVALID_CUSTOM_ROLE", message: "That custom role is for a client's people, not for your own staff." });
   });
 
-  it("the client's own lead can still invite plain contributors, but can't hand out a restriction", async () => {
+  it("once the firm allows it, the client's own lead can invite plain contributors, but can't hand out a restriction", async () => {
+    await (await kit.as(PEOPLE.aoife)).setClientLeadsInvite(true);
     const priya = await kit.as(PEOPLE.priya);
     const bw = await tenantNamed(priya, "Brightwave");
     expect(await priya.inviteTenantUser(bw.id, "nora@brightwave.example", "contributor")).toMatchObject({ role: "contributor" });
@@ -319,7 +320,8 @@ describe("the firm inviting and restricting a client's people", () => {
     expect(await refusal(priya.inviteTenantUser(bw.id, "pat@brightwave.example", "tenant_lead"))).toMatchObject({ status: 403 });
   });
 
-  it("a client lead whose role took away 'manage people' cannot invite anybody", async () => {
+  it("a client lead whose role took away 'manage people' cannot invite anybody, even with the firm-wide switch on", async () => {
+    await (await kit.as(PEOPLE.aoife)).setClientLeadsInvite(true);
     await giveRole(PEOPLE.priya, "tenant_lead", ["manage_people"]);
     const priya = await kit.as(PEOPLE.priya);
     const bw = await tenantNamed(priya, "Brightwave");
@@ -361,6 +363,7 @@ describe("the firm inviting and restricting a client's people", () => {
 
     const role = await aoife.createRole({ name: "Uploader", baseRole: "contributor", denied: ["comment"] });
     await aoife.setUserAccess(tom, { customRoleId: role.id });
+    await aoife.setClientLeadsInvite(true); // the lead is allowed to manage people; it still can't touch the firm's restriction
     // The client's lead can't lift a restriction the firm set, nor set one.
     expect(await refusal(priya.setUserAccess(tom, { customRoleId: null }))).toMatchObject({ status: 403, code: "FORBIDDEN_ROLE" });
     expect((await declan.listTenantUsers((await tenantNamed(declan, "Brightwave")).id)).find((u) => u.id === tom)!.customRoleId).toBe(role.id);

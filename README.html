@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ISO 27001 evidence portal</title>
 <meta name="generator" content="scripts/build-readme-html.mjs">
-<!-- readme-sha256: 994d4db763b9b15d93a5e52948c96dcaa4bec2a4d9bb5d65991dbd752543b4e1 -->
+<!-- readme-sha256: 1b668f796e0a9fa25907ebf1e62f7d1f71df9394fe222fc244663aad680f3af8 -->
 <style>
 :root {
   color-scheme: light dark;
@@ -106,6 +106,7 @@ footer { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--line);
 <li class="d2"><a href="#what-applies-due-dates-and-closing-a-control-yourself">What applies, due dates, and closing a control yourself</a></li>
 <li class="d2"><a href="#closing-an-audit-cycle">Closing an audit cycle</a></li>
 <li class="d2"><a href="#who-can-do-what-roles-and-custom-roles">Who can do what: roles and custom roles</a></li>
+<li class="d3"><a href="#who-adds-a-clients-people-one-switch-off-by-default">Who adds a client's people: one switch, off by default</a></li>
 <li class="d2"><a href="#giving-controls-to-your-clients-people">Giving controls to your client's people</a></li>
 <li class="d2"><a href="#where-evidence-is-kept-google-drive-this-servers-disk-or-s3">Where evidence is kept: Google Drive, this server's disk, or S3</a></li>
 <li class="d3"><a href="#this-servers-disk">This server's disk</a></li>
@@ -725,14 +726,14 @@ the portal&#39;s window</strong> instead of being sent. Those links work like pa
 roles or one of your <a href="#who-can-do-what-roles-and-custom-roles">custom roles</a>.</li>
 <li><strong>Give each auditor their clients.</strong> Only the <strong>organisation admin</strong> sees every client. A lead auditor, auditor, read-only or
 dashboard-only user sees <strong>only the clients assigned to them</strong>, and until you assign one they see none (an empty list is
-not a fault). On <strong>Tenants</strong>, press <strong>Auditors</strong> next to the client, choose the person and press <strong>Assign to</strong> (the client&#39;s name follows). The same panel
-lists who is assigned already and has a <strong>Remove</strong> button.</li>
-<li><strong>Invite the client&#39;s people.</strong> On <strong>Tenants</strong>, press <strong>People</strong> next to the client, type the person&#39;s work email, choose
+not a fault). On <strong>Tenants</strong>, press <strong>Manage</strong> next to the client, then <strong>Auditors</strong>, choose the person and press <strong>Assign to</strong> (the
+client&#39;s name follows). The same panel lists who is assigned already and has a <strong>Remove</strong> button.</li>
+<li><strong>Invite the client&#39;s people.</strong> On <strong>Tenants</strong>, press <strong>Manage</strong> next to the client (it opens on <strong>People</strong>), type the person&#39;s work email, choose
 what they are and press <strong>Invite to</strong> (the client&#39;s name follows). The choices are <strong>Client lead</strong> (sees every control and hands them out),
 <strong>Contributor</strong> (only the controls assigned to them), <strong>Viewer</strong> (read-only) and <strong>Client dashboard</strong> (the dashboard only),
 and below those any <a href="#who-can-do-what-roles-and-custom-roles">custom role</a> you have made for a client&#39;s people. Their email must
 end in the domain you gave the client in step 2, or the page says the domain isn&#39;t allowed. Inviting is done by you, the audit
-firm, so you decide who from the client can sign in and what each may do; the same panel lets you change a person&#39;s access
+firm (unless you have turned on <a href="#who-adds-a-clients-people-one-switch-off-by-default">client leads inviting their own team</a>, which is off to start with), so you decide who from the client can sign in and what each may do; the same panel lets you change a person&#39;s access
 later (<strong>Access</strong>) or switch them off. The invitation link is printed in the portal&#39;s window (or emailed, once mail is set up);
 the person opens it, chooses a password, and lands on <strong>My controls</strong>.</li>
 </ol>
@@ -752,6 +753,9 @@ the sign-in page also has the ordinary form.</li>
 evidence, the auditor accepts it, the dashboard moves, the audit log records it, plus a bonus step to turn on two-step
 sign-in. The steps tick themselves, and <strong>Switch to Priya Shah / Declan Walsh</strong> buttons sign you in as the right person.
 A step ticks only when the thing really happened (a refused action ticks nothing). The real app has no tour.</li>
+<li><strong>&quot;Client leads may invite their own team&quot; starts OFF, as in a real installation.</strong> To see the other side: sign in as the organisation
+admin (Aoife Brennan), open <strong>Security</strong>, turn on <strong>Let client leads invite their own team</strong>, then sign in as the client lead
+(Priya Shah). A <strong>My team</strong> page appears in her menu. Switch it off again and it goes, and so does her ability to invite.</li>
 <li><strong>Your changes are yours alone.</strong> They live in your browser tab (session storage), survive a page reload, and are
 gone when the tab closes. <strong>Reset demo</strong> (top of the page) puts the sample data back at any time. Nobody else can
 see what you do, and nothing is stored on any server.</li>
@@ -916,6 +920,71 @@ client), <strong>Lead auditor</strong> (runs the audits of the clients assigned 
 closing cycles), <strong>Auditor</strong> (reviews evidence and sends reminders), <strong>Read-only reviewer</strong> and <strong>Dashboard only</strong>. The
 client&#39;s side: <strong>Client lead</strong>, <strong>Contributor</strong>, <strong>Viewer</strong> and <strong>Client dashboard</strong>. The <strong>Roles</strong> page (organisation admin only)
 lists them all with a line on what each is for.</p>
+<p><strong>Which pages each role sees.</strong> The menu lists only the pages a role can use, and typing the address of another page shows
+&quot;Not available to your role&quot;. That is courtesy; the server and the database refuse the same requests whatever the screens do.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Page</th>
+<th>Organisation admin</th>
+<th>Lead auditor</th>
+<th>Auditor, Read-only</th>
+<th>Dashboard only</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Dashboard</td>
+<td>every client</td>
+<td>assigned clients</td>
+<td>assigned clients</td>
+<td>assigned clients</td>
+</tr>
+<tr>
+<td><strong>Tenants</strong> (one row per client: people, current cycle, done, not done, overdue, waiting for review, % complete)</td>
+<td>every client, full control</td>
+<td>assigned clients, and can manage that client&#39;s people</td>
+<td>assigned clients, view only</td>
+<td>hidden</td>
+</tr>
+<tr>
+<td><strong>Controls</strong></td>
+<td>yes</td>
+<td>yes</td>
+<td>yes</td>
+<td>hidden</td>
+</tr>
+<tr>
+<td><strong>Audit log</strong></td>
+<td>yes</td>
+<td>yes</td>
+<td>hidden</td>
+<td>hidden</td>
+</tr>
+<tr>
+<td><strong>Users</strong> (the firm&#39;s own staff)</td>
+<td>yes</td>
+<td>hidden</td>
+<td>hidden</td>
+<td>hidden</td>
+</tr>
+<tr>
+<td>Roles, Integrations, Server settings</td>
+<td>yes (Server settings: the installation&#39;s owner)</td>
+<td>hidden</td>
+<td>hidden</td>
+<td>hidden</td>
+</tr>
+</tbody></table></div>
+<p>On the client&#39;s side, <strong>My controls</strong>, <strong>Dashboard</strong> and <strong>Security</strong> are open to everyone, and a client lead also gets <strong>My team</strong>, but only
+while the organisation admin has turned on <a href="#who-adds-a-clients-people-one-switch-off-by-default">client leads may invite their own team</a>.</p>
+<p>On <strong>Tenants</strong>, clicking a client opens its dashboard at the audit cycle shown in the row (the newest one still in progress,
+otherwise the newest closed one). <strong>Manage</strong> opens that client&#39;s people, with how many controls each has been given and how many
+of those are accepted. Adding a client, archiving it and assigning auditors are the organisation admin&#39;s alone. <strong>Users</strong> lists the
+firm&#39;s staff and the client people grouped by client.</p>
+<p><strong>Who can see which staff.</strong> The organisation admin sees every member of staff. Everyone else on the firm&#39;s side sees only
+themselves, the organisation admin and the colleagues who share a client with them, so a lead auditor or auditor cannot browse
+the firm&#39;s whole staff list (<code>017_staff_visibility.sql</code>). A client&#39;s own people never see the firm&#39;s staff list at all. This is tested in
+<code>tests/71-staff-visibility-and-overview.test.ts</code>.</p>
 <p>When a built-in role can do too much for someone, make a <strong>custom role</strong>: the same role with some abilities taken away, and a name
 of your own. Examples: a <em>Junior auditor</em> (an auditor who can review but not send reminders), or a <em>Contributor who can only
 upload</em> (no comments).</p>
@@ -924,7 +993,7 @@ upload</em> (no comments).</p>
 base role can do starts ticked; <strong>untick what should be taken away</strong>. Only an organisation admin makes, changes or deletes them.
 Changing one takes effect at once for everyone who has it. The base role can&#39;t be changed afterwards. A role can&#39;t be deleted
 while someone has it, and names are unique.</li>
-<li><strong>Giving one:</strong> to your own staff under <strong>Users → Access</strong>; to a client&#39;s people under <strong>Tenants → People → Access</strong>, or
+<li><strong>Giving one:</strong> to your own staff under <strong>Users → Access</strong>; to a client&#39;s people under <strong>Tenants → Manage → People → Access</strong>, or
 when inviting them (the role list shows the built-in roles, then your custom ones). Only the audit firm hands them out: a client
 lead can&#39;t give or lift a restriction, and nobody can change their own access. The organisation admin role can&#39;t be
 restricted or changed this way.</li>
@@ -938,11 +1007,31 @@ couldn&#39;t. This is also why the organisation admin isn&#39;t customisable: a 
 itself its abilities back.</li>
 <li><strong>What the person sees:</strong> the buttons they can&#39;t use are hidden. That is courtesy only: the database refuses the action
 in any case (<code>app_allows()</code> in <code>016_firm_close_and_custom_roles.sql</code>), with a plain message.</li>
-<li><strong>A client lead can still invite contributors and viewers on their own</strong> (it is not removed, to keep working as before). If
-you would rather invite all of a client&#39;s people yourself, give the client lead a custom role without <em>Invite and manage
-people</em>.</li>
+<li><strong>Who may invite a client&#39;s people</strong> is its own setting, below. By default only the audit firm can.</li>
 <li>Every invitation, change of access and role change is written to the audit log (<code>user.invited</code>, <code>user.access_changed</code>,
 <code>role.created</code>, <code>role.updated</code>, <code>role.deleted</code>).</li>
+</ul>
+<h3 id="who-adds-a-clients-people-one-switch-off-by-default">Who adds a client&#39;s people: one switch, off by default<a class="anchor" href="#who-adds-a-clients-people-one-switch-off-by-default" aria-label="Link to this section">#</a></h3>
+<p>On the <strong>Security</strong> page the organisation admin finds <strong>Client people</strong>, with one switch: <strong>Let client leads invite their own team</strong>.</p>
+<ul>
+<li><strong>Off (the default).</strong> Only the audit firm adds and manages a client&#39;s people: the organisation admin for any client, and a lead
+auditor for the clients assigned to them (<strong>Tenants → Manage → People</strong>). <strong>No client lead at any client can invite, change or switch off
+anybody</strong>, including a lead who is added later, and with no custom role to set up. People who were already invited keep their access, and a
+client lead keeps everything else they do (handing out controls, uploading, submitting, commenting).</li>
+<li><strong>On.</strong> A client&#39;s lead gets <strong>My team</strong> in their menu. They can invite and manage <strong>contributors, viewers and client dashboard</strong> accounts for
+<strong>their own client only</strong>: not another lead (leads are made and changed by the firm), nothing at any other client, and never a custom
+role (those are the firm&#39;s to give, and a client lead can&#39;t even see them). Someone the firm has restricted with a custom role can be
+switched off by the lead, but their access can&#39;t be changed by the lead.</li>
+<li><strong>Switching it off again</strong> takes effect on the lead&#39;s very next request. The people they invited stay.</li>
+<li><strong>Only the organisation admin</strong> can change it, for their own organisation. It is written to the audit log as <code>org.client_invite_policy_changed</code>
+(with the old and new setting). It saves the moment the switch is flipped.</li>
+<li><strong>Existing installations:</strong> this setting arrived with migration <code>018_client_invite_switch.sql</code>. Before it, a client lead could always invite their own
+team; after it, that is off until an organisation admin turns it on. Nothing is deleted, nobody loses their access.</li>
+<li><strong>Where the rule lives:</strong> in the database, not in the screens. It is one more way for <code>app_allows(&#39;manage_people&#39;)</code> to say no (the same function the
+custom roles use), so it can narrow what a client lead may do and never widen anything. The setting is not in the table grant: only
+<code>org_set_client_leads_invite()</code> can change it, and that checks who is asking. A client lead who tries anyway is told in plain words that
+their audit firm manages who has access; hiding <strong>My team</strong> from the menu is courtesy on top. Tested in
+<code>tests/72-client-invite-switch.test.ts</code> (against the real rules) and in the screens&#39; and demo&#39;s own tests.</li>
 </ul>
 <h2 id="giving-controls-to-your-clients-people">Giving controls to your client&#39;s people<a class="anchor" href="#giving-controls-to-your-clients-people" aria-label="Link to this section">#</a></h2>
 <p>A client&#39;s <strong>contributor</strong> only sees the controls assigned to them, so someone has to assign them. Client leads see every
@@ -956,7 +1045,7 @@ controls assigned (3 already were)&quot;).</li>
 someone. Client leads do the same from <strong>My controls → Assign</strong>.</li>
 <li><strong>Who can be chosen:</strong> contributors and client leads whose account is active or invited (not switched off). The
 database refuses anyone else, whatever the screen offers. If the client has no such people yet, invite them first on
-<strong>Tenants → People</strong>.</li>
+<strong>Tenants → Manage → People</strong>.</li>
 <li>Every assignment and removal is written to the audit log (<code>control.assigned</code> / <code>control.unassigned</code>).</li>
 </ul>
 <h2 id="where-evidence-is-kept-google-drive-this-servers-disk-or-s3">Where evidence is kept: Google Drive, this server&#39;s disk, or S3<a class="anchor" href="#where-evidence-is-kept-google-drive-this-servers-disk-or-s3" aria-label="Link to this section">#</a></h2>
@@ -1403,6 +1492,10 @@ short <code>JWT_SECRET</code>, or with the example database password, and the mi
 <code>POSTGRES_PASSWORD</code> / <code>APP_DB_PASSWORD</code>.</li>
 <li>Only HS256 is accepted for session tokens (the algorithm is pinned instead of left to the token), and <code>.env</code> files
 are kept out of the web app&#39;s Docker build.</li>
+<li>Every member of the firm&#39;s staff could read the whole staff list, and the menu offered every firm role the Tenants and Users
+pages whether or not it had any use for them. Staff now see only themselves, the organisation admin and the colleagues
+who share a client with them, the pages are offered by role, and the overview requests are refused to the roles that don&#39;t use
+them (see <a href="#who-can-do-what-roles-and-custom-roles">Who can do what</a>).</li>
 </ul>
 <p><strong>What was looked for and not found:</strong> SQL built from user input (every query is parameterised; the few that assemble SQL
 only join fixed column names), HTML injection (the web app never inserts raw HTML), path traversal in the disk storage and
@@ -1472,7 +1565,11 @@ src/services/platformSettings.ts, driveConnect.ts, oauthState.ts
                        state that ties the Google redirect back to the person who started it).
 src/services/audits.ts  Starting, closing and reopening audit cycles. The rules themselves (who may, the
                        lock on a closed cycle) are in db/migrations/014_close_audit_cycle.sql.
-src/services/users.ts  Inviting people, and assigning controls (one, or many at once) with plain-language refusals.
+src/services/users.ts  Inviting people, and assigning controls (one, or many at once) with plain-language refusals
+                       (including the plain refusal a client lead gets while &quot;client leads may invite&quot; is off).
+src/services/overview.ts  The Tenants page's two read-only summaries (where each client stands, how far each client
+                       person has got), refused to roles that don't use the page.
+frontend/src/auth/pageAccess.ts  Which role may open which page: one table used by both the menu and the page guard.
 src/settings/          Server settings stored in the database (mail, scanner, Google): runtime lookup with caching,
                        the live wrappers that pick up a change without a restart, and validation.
 scripts/verify.mjs     `npm run verify`, the one-command check. scripts/init-env.mjs is `npm run setup`.

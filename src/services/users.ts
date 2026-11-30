@@ -56,6 +56,15 @@ async function resolveRole(c: PoolClient, side: "auditor" | "tenant", role: stri
   return { role, customRoleId: null };
 }
 
+/** A client lead who is not allowed to manage people (the firm has the switch off, migration 018, or their role takes it
+ *  away) is told so in plain words instead of a bare "no access". The database refuses either way; this only words it. */
+async function refuseClientLeadWhoMayNotManagePeople(c: PoolClient) {
+  const me = (await c.query("SELECT app_role() AS role, app_allows('manage_people') AS ok")).rows[0];
+  if (me?.role === "tenant_lead" && !me.ok) {
+    throw new AppError("Your audit firm manages who has access to this client. Ask them to add or change people.", 403, "FIRM_MANAGES_PEOPLE");
+  }
+}
+
 /** `emailSent` is present only when an email delivery was attempted: true if it went out, false if the
  *  invite was saved but the email could not be sent (the caller should offer "Resend"). */
 export interface InvitedUser { id: string; email: string; role: string; status: string; emailSent?: boolean }
@@ -97,6 +106,7 @@ export async function inviteAuditorUser(pool: Pool, userId: string, u: NewUser, 
 export async function inviteTenantUser(pool: Pool, userId: string, tenantId: string, u: NewUser, delivery?: InviteDelivery): Promise<InvitedUser> {
   const invite = generateInviteToken();
   const result = await withUser(pool, userId, (c) => run(async () => {
+    await refuseClientLeadWhoMayNotManagePeople(c);
     const want = await resolveRole(c, "tenant", u.role, u.customRoleId);
     const r = await c.query(
       `INSERT INTO users (org_id, tenant_id, email, full_name, role, custom_role_id, invite_token_hash, invite_token_expires_at)
@@ -119,6 +129,7 @@ export async function resendInvite(pool: Pool, userId: string, targetUserId: str
   // The new token and the email go out together: if the email can't be sent, the transaction rolls back and
   // the user's previous invite link keeps working, instead of being silently replaced by one nobody received.
   return withUser(pool, userId, (c) => run(async () => {
+    await refuseClientLeadWhoMayNotManagePeople(c);
     const r = await c.query(
       "UPDATE users SET invite_token_hash = $2, invite_token_expires_at = $3 WHERE id = $1 AND status = 'invited' RETURNING id, email",
       [targetUserId, invite.tokenHash, invite.expiresAt],
@@ -172,6 +183,7 @@ export async function listTenantAuditors(pool: Pool, userId: string, tenantId: s
  */
 export async function setUserAccess(pool: Pool, userId: string, targetUserId: string, change: { role?: string; customRoleId?: string | null }) {
   return withUser(pool, userId, (c) => run(async () => {
+    await refuseClientLeadWhoMayNotManagePeople(c);
     if (targetUserId === userId) throw new AppError("You can't change your own access. Ask another administrator.", 403, "SELF_CHANGE");
     const t = await c.query("SELECT org_id, tenant_id, role, custom_role_id FROM users WHERE id = $1", [targetUserId]);
     if (t.rowCount === 0) throw new AppError("User not found or not visible to you.", 404, "NOT_FOUND");
@@ -202,6 +214,7 @@ export async function setUserAccess(pool: Pool, userId: string, targetUserId: st
 
 async function setUserStatus(pool: Pool, userId: string, targetUserId: string, status: "active" | "disabled") {
   return withUser(pool, userId, (c) => run(async () => {
+    await refuseClientLeadWhoMayNotManagePeople(c);
     const r = await c.query("UPDATE users SET status = $2 WHERE id = $1 RETURNING id, status, org_id, tenant_id", [targetUserId, status]);
     if (r.rowCount === 0) throw new AppError("User not found or not visible to you.", 404, "NOT_FOUND");
     const row = r.rows[0];
@@ -214,7 +227,12 @@ export const reactivateUser = (pool: Pool, userId: string, targetUserId: string)
 
 export async function assignAuditorToTenant(pool: Pool, userId: string, auditorUserId: string, tenantId: string) {
   return withUser(pool, userId, (c) => run(async () => {
-    // Plain-language reasons first; the database's own rules (only an organisation admin may assign) still apply.
+    // Only an organisation admin may assign. Asked first, so anyone else gets the same plain refusal whoever they name: otherwise
+    // "not found", "works for a client" and "already sees every client" would tell them which staff exist (a member of staff can
+    // now see only some of their colleagues, 017_staff_visibility). The database refuses the insert in any case.
+    const me = (await c.query("SELECT app_role() AS role")).rows[0]?.role as string | null | undefined;
+    if (me !== "org_admin") throw new AppError("You don't have access to do that.", 403, "FORBIDDEN");
+    // Plain-language reasons, for the organisation admin, who sees everyone.
     const t = await c.query("SELECT tenant_id, role, status FROM users WHERE id = $1", [auditorUserId]);
     if (t.rowCount === 0) throw new AppError("That person was not found.", 404, "NOT_FOUND");
     if (t.rows[0].tenant_id) throw new AppError("That person works for a client, not for your firm.", 400, "ASSIGNEE_ROLE");

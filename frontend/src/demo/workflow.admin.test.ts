@@ -74,6 +74,7 @@ describe("people", () => {
     expect(await refusal(aoife.inviteAuditorUser("not-an-address", "auditor"))).toMatchObject({ status: 422 });
     expect(await refusal(aoife.inviteAuditorUser("new.auditor@harbourview.example", "auditor"))).toMatchObject({ status: 409, code: "DUPLICATE" });
 
+    await aoife.setClientLeadsInvite(true); // off by default (018): the organisation admin has to allow it
     const priya = await kit.as(PEOPLE.priya);
     const bw = await tenantNamed(priya, "Brightwave");
     const teammate = await priya.inviteTenantUser(bw.id, "new.hire@brightwave.example", "contributor");

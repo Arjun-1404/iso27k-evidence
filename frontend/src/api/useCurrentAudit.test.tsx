@@ -4,7 +4,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { server, http, json, apiError, API_BASE } from "../test/mswServer";
 import { renderApp, AUDITOR_USER, TENANT_USER } from "../test/renderApp";
-import { useCurrentAudit } from "./useCurrentAudit";
+import { useCurrentAudit, rememberAudit } from "./useCurrentAudit";
 import type { AuditSummary } from "./types";
 
 const audit = (id: string, name: string): AuditSummary => ({ id, name, status: "in_progress", templateVersion: "2022", createdAt: "2026-01-01T00:00:00.000Z", closedAt: null, closedBy: null });
@@ -146,5 +146,53 @@ describe("useCurrentAudit", () => {
     server.use(http.get(`${API_BASE}/tenants/t1/audits`, () => apiError(500, "INTERNAL", "Something went wrong.")));
     renderApp(<Probe tenantId="t1" />, { user: AUDITOR_USER });
     await waitFor(() => expect(screen.getByTestId("error")).toHaveTextContent("Something went wrong."));
+  });
+});
+
+describe("useCurrentAudit: a client that cannot be given a first cycle", () => {
+  it("an archived client (the server refuses the new cycle) shows 'none', not an error and not anyone else's cycle", async () => {
+    mockAudits("t1", []);
+    server.use(
+      http.get(`${API_BASE}/templates`, () => json([{ id: "t-default", framework: "ISO 27001", version: "2022", name: "Default", isPlatformDefault: true }])),
+      http.post(`${API_BASE}/tenants/t1/audits`, () => apiError(403, "FORBIDDEN", "You don't have access to do that.")),
+    );
+    renderApp(<Probe tenantId="t1" />, { user: AUDITOR_USER });
+    await waitFor(() => expect(screen.getByTestId("loading")).toHaveTextContent("false"));
+    expect(current()).toBe("none");
+    expect(screen.getByTestId("count")).toHaveTextContent("0");
+    expect(screen.getByTestId("error")).toHaveTextContent("");
+  });
+
+  it("any other refusal is still reported, not swallowed", async () => {
+    mockAudits("t1", []);
+    server.use(
+      http.get(`${API_BASE}/templates`, () => json([{ id: "t-default", framework: "ISO 27001", version: "2022", name: "Default", isPlatformDefault: true }])),
+      http.post(`${API_BASE}/tenants/t1/audits`, () => apiError(500, "INTERNAL", "Something went wrong.")),
+    );
+    renderApp(<Probe tenantId="t1" />, { user: AUDITOR_USER });
+    await waitFor(() => expect(screen.getByTestId("error")).toHaveTextContent("Something went wrong."));
+  });
+
+  it("moving from a client that has a cycle to one that cannot be given one drops the first client's cycle", async () => {
+    mockAudits("t1", [NEWEST]);
+    mockAudits("t2", []);
+    server.use(
+      http.get(`${API_BASE}/templates`, () => json([{ id: "t-default", framework: "ISO 27001", version: "2022", name: "Default", isPlatformDefault: true }])),
+      http.post(`${API_BASE}/tenants/t2/audits`, () => apiError(403, "FORBIDDEN", "You don't have access to do that.")),
+    );
+    renderApp(<Switcher />, { user: AUDITOR_USER });
+    await waitFor(() => expect(current()).toBe("Newest"));
+    await userEvent.click(screen.getByRole("button", { name: "switch client" }));
+    await waitFor(() => expect(current()).toBe("none"));
+    expect(screen.getByTestId("count")).toHaveTextContent("0");
+  });
+});
+
+describe("rememberAudit", () => {
+  it("makes the next open of that client start on the cycle given", async () => {
+    mockAudits("t1", [NEWEST, OLDEST]);
+    rememberAudit("t1", "a1");
+    renderApp(<Probe tenantId="t1" />, { user: AUDITOR_USER });
+    await waitFor(() => expect(current()).toBe("Oldest"));
   });
 });

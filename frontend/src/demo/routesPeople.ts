@@ -1,10 +1,10 @@
 // Clients (tenants), users, auditor assignments, the organisation, and where evidence is kept (the real server's
 // routes/orgs.ts, users.ts and storage.ts and the services behind them).
 
-import type { ChoosableStorage, OrgUser, StorageOptions, Tenant } from "../api/types";
+import type { ChoosableStorage, OrgUser, PersonProgress, StorageOptions, Tenant, TenantOverviewRow } from "../api/types";
 import type { DemoBackend, Route } from "./backend";
-import { asObject, enumField, fail, FORBIDDEN, stringList, textField } from "./http";
-import { AUDITOR_SIDE_ROLES, TENANT_SIDE_ROLES, isAuditorSide, isBaseRole, isFirmBase } from "./rules";
+import { asObject, boolField, enumField, fail, FORBIDDEN, stringList, textField } from "./http";
+import { AUDITOR_SIDE_ROLES, TENANT_SIDE_ROLES, currentCycle, dashboardSummary, isAuditorSide, isBaseRole, isFirmBase } from "./rules";
 import type { DemoTenant, DemoUser } from "./state";
 
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
@@ -29,11 +29,20 @@ function toUsers(api: DemoBackend, viewer: DemoUser, list: DemoUser[]): OrgUser[
   }));
 }
 
-/** Can this person see `target` at all? (001_core: users_select) */
+/**
+ * Can this person see `target` at all? (017_staff_visibility: users_select.) A client's people: whoever can see that client.
+ * A member of staff: the organisation admin sees all of them; everyone else sees themselves, the organisation admins and
+ * the colleagues who share an assigned client.
+ */
 export function canSeeUser(api: DemoBackend, viewer: DemoUser, target: DemoUser): boolean {
   if (target.id === viewer.id) return true;
-  return target.tenantId ? api.canSeeTenant(viewer, target.tenantId) : AUDITOR_SIDE_ROLES.includes(viewer.role);
+  if (target.tenantId) return api.canSeeTenant(viewer, target.tenantId);
+  if (!AUDITOR_SIDE_ROLES.includes(viewer.role)) return false;
+  return viewer.role === "org_admin" || target.role === "org_admin" || api.sharesAClient(viewer.id, target.id);
 }
+
+/** The roles whose menu shows the Tenants page: they may ask for the overview (services/overview.ts: OVERVIEW_ROLES). */
+const OVERVIEW_ROLES: readonly string[] = ["org_admin", "lead_auditor", "auditor", "read_only"];
 
 /** May this person create or change `target`'s account? (001_core: users_insert / users_update) */
 function canManageUser(api: DemoBackend, actor: DemoUser, tenantId: string | null, role: string): boolean {
@@ -43,6 +52,19 @@ function canManageUser(api: DemoBackend, actor: DemoUser, tenantId: string | nul
   if (!api.canSeeTenant(actor, tenantId)) return false;
   if (actor.role === "lead_auditor") return true;
   return actor.role === "tenant_lead" && actor.tenantId === tenantId && ["contributor", "viewer", "tenant_dashboard"].includes(role);
+}
+
+/** services/users.ts refuseClientLeadWhoMayNotManagePeople: a client lead who may not manage people (the organisation has the
+ *  switch off, or their role takes it away) is told so in plain words, before anything else about the request is looked at. */
+function refuseClientLeadWhoMayNotManagePeople(api: DemoBackend, user: DemoUser): void {
+  if (user.role === "tenant_lead" && !api.allows(user, "manage_people")) {
+    fail(403, "FIRM_MANAGES_PEOPLE", "Your audit firm manages who has access to this client. Ask them to add or change people.");
+  }
+}
+
+/** Whether client leads may invite their own team, and how many active ones that covers (018: client_people_policy_get). */
+function clientPeoplePolicy(api: DemoBackend) {
+  return { clientLeadsInvite: !!api.state.org.clientLeadsInvite, clientLeads: api.state.users.filter((u) => u.role === "tenant_lead" && u.status === "active").length };
 }
 
 /** The address must belong to one of the allowed domains (001_core: enforce_email_domain). */
@@ -181,12 +203,12 @@ export function peopleRoutes(): Route[] {
     {
       method: "PUT", path: "/tenants/:id/auditors/:userId",
       handle: ({ api, user, params }) => {
-        // Plain-language reasons first; then the database's own rule (only an organisation admin may assign).
+        // Only an organisation admin may assign, asked first so no one else learns which staff exist (services/users.ts); then plain-language reasons.
+        if (user.role !== "org_admin") FORBIDDEN();
         const target = api.user(params.userId);
         if (!target || !canSeeUser(api, user, target)) fail(404, "NOT_FOUND", "That person was not found.");
         if (target!.tenantId) fail(400, "ASSIGNEE_ROLE", "That person works for a client, not for your firm.");
         if (target!.role === "org_admin") fail(400, "ASSIGNEE_ROLE", "Organisation admins already see every client.");
-        if (user.role !== "org_admin") FORBIDDEN();
         if (!api.tenant(params.id)) fail(404, "NOT_FOUND", "Tenant not found or not visible to you.");
         const exists = api.state.auditorAssignments.some((a) => a.userId === params.userId && a.tenantId === params.id);
         if (!exists) {
@@ -203,6 +225,52 @@ export function peopleRoutes(): Route[] {
         if (user.role !== "org_admin" || at < 0) return { json: { removed: false } };
         api.state.auditorAssignments.splice(at, 1);
         return { json: { removed: true } };
+      },
+    },
+
+    // ---- the Tenants overview and per-person progress -------------------------------------------------------------------
+    {
+      method: "GET", path: "/tenants/overview",
+      handle: ({ api, user }) => {
+        if (!OVERVIEW_ROLES.includes(user.role)) FORBIDDEN();
+        const today = api.today();
+        return {
+          json: tenantsVisibleTo(api, user).sort((a, b) => a.name.localeCompare(b.name)).map((t): TenantOverviewRow => {
+            const audits = api.state.audits.filter((a) => a.tenantId === t.id);
+            const cur = currentCycle(audits);
+            const sum = cur ? dashboardSummary(api.state.controls.filter((c) => c.auditId === cur.id), today) : null;
+            const count = (status: string) => sum?.byStatus.find((s) => s.status === status)?.count ?? 0;
+            const people = api.state.users.filter((u) => u.tenantId === t.id);
+            return {
+              tenantId: t.id, name: t.name, status: t.status,
+              peopleActive: people.filter((u) => u.status === "active").length,
+              peopleInvited: people.filter((u) => u.status === "invited").length,
+              cycle: cur ? { id: cur.id, name: cur.name, status: cur.status } : null,
+              cyclesTotal: audits.length,
+              applicable: sum?.applicable ?? 0, accepted: sum?.accepted ?? 0,
+              notDone: (sum?.applicable ?? 0) - (sum?.accepted ?? 0), overdue: sum?.overdue ?? 0,
+              waitingForReview: count("submitted") + count("under_review"),
+              completionPct: sum?.completionPct ?? 0,
+            };
+          }),
+        };
+      },
+    },
+    {
+      method: "GET", path: "/people/progress",
+      handle: ({ api, user }) => {
+        if (!OVERVIEW_ROLES.includes(user.role)) FORBIDDEN();
+        const out: PersonProgress[] = [];
+        for (const t of tenantsVisibleTo(api, user)) {
+          const cur = currentCycle(api.state.audits.filter((a) => a.tenantId === t.id));
+          const ofCycle = new Set(api.state.controls.filter((c) => cur && c.auditId === cur.id && c.applicable).map((c) => c.id));
+          for (const u of api.state.users.filter((x) => x.tenantId === t.id).sort((a, b) => a.email.localeCompare(b.email))) {
+            const mine = api.state.assignments.filter((a) => a.userId === u.id && ofCycle.has(a.controlId));
+            const accepted = mine.filter((a) => api.control(a.controlId)?.status === "accepted").length;
+            out.push({ userId: u.id, tenantId: t.id, email: u.email, fullName: u.fullName, role: u.role, status: u.status, assigned: mine.length, accepted });
+          }
+        }
+        return { json: out };
       },
     },
 
@@ -239,6 +307,7 @@ export function peopleRoutes(): Route[] {
         const email = textField(b, "email", { max: 254 });
         const fullName = textField(b, "fullName", { max: 200, optional: true });
         const choice = roleChoice(b, TENANT_SIDE_ROLES);
+        refuseClientLeadWhoMayNotManagePeople(api, user);
         const want = resolveRole(api, user, "tenant", choice.role, choice.customRoleId);
         const t = api.tenant(params.id);
         if (!t || !api.canSeeTenant(user, t.id)) fail(404, "NOT_FOUND", "Tenant not found or not visible to you.");
@@ -260,6 +329,7 @@ export function peopleRoutes(): Route[] {
         else if (b.customRoleId !== undefined) customRoleId = textField(b, "customRoleId", { max: 100 });
         if (role === undefined && customRoleId === undefined) fail(400, "VALIDATION", "role: Say what to change.");
 
+        refuseClientLeadWhoMayNotManagePeople(api, user);
         if (params.id === user.id) fail(403, "SELF_CHANGE", "You can't change your own access. Ask another administrator.");
         const target = api.user(params.id);
         if (!target || !canSeeUser(api, user, target)) fail(404, "NOT_FOUND", "User not found or not visible to you.");
@@ -293,6 +363,7 @@ export function peopleRoutes(): Route[] {
     ...(["disable", "reactivate"] as const).map((verb): Route => ({
       method: "POST", path: `/users/:id/${verb}`,
       handle: ({ api, user, params }) => {
+        refuseClientLeadWhoMayNotManagePeople(api, user);
         const u = api.user(params.id);
         if (!u || !canSeeUser(api, user, u) || !canManageUser(api, user, u.tenantId, u.role)) fail(404, "NOT_FOUND", "User not found or not visible to you.");
         u!.status = verb === "disable" ? "disabled" : "active";
@@ -304,6 +375,7 @@ export function peopleRoutes(): Route[] {
       // A demo has no mail server, so there is nothing to send; the invite stays pending.
       method: "POST", path: "/users/:id/resend-invite",
       handle: ({ api, user, params }) => {
+        refuseClientLeadWhoMayNotManagePeople(api, user);
         const u = api.user(params.id);
         if (!u || u.status !== "invited" || !canSeeUser(api, user, u) || !canManageUser(api, user, u.tenantId, u.role)) {
           fail(404, "NOT_FOUND", "That invite no longer exists or has already been accepted.");
@@ -313,6 +385,27 @@ export function peopleRoutes(): Route[] {
     },
 
     // ---- the organisation ----------------------------------------------------------------------------------------------------
+    {
+      // May a client's lead invite their own team? Off until the organisation admin turns it on (018). Organisation admins only.
+      method: "GET", path: "/org/client-people-policy",
+      handle: ({ api, user }) => {
+        if (user.role !== "org_admin") fail(403, "FORBIDDEN_ROLE", "Only an organisation admin can see or change this setting.");
+        return { json: clientPeoplePolicy(api) };
+      },
+    },
+    {
+      method: "PUT", path: "/org/client-people-policy",
+      handle: ({ api, user, req }) => {
+        const on = boolField(asObject(req.body), "clientLeadsInvite");
+        if (user.role !== "org_admin") fail(403, "FORBIDDEN_ROLE", "Only an organisation admin can change whether client leads may invite their own team.");
+        const before = !!api.state.org.clientLeadsInvite;
+        if (before !== on) {
+          api.state.org.clientLeadsInvite = on;
+          api.log(user, "org.client_invite_policy_changed", null, "org", api.state.org.id, { from: before, to: on });
+        }
+        return { json: clientPeoplePolicy(api) };
+      },
+    },
     {
       method: "PATCH", path: "/org",
       handle: ({ api, user, req }) => {

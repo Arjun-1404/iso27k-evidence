@@ -93,7 +93,7 @@ export function buildSeed({ now, newId }: SeedOptions): DemoState {
   const ago = (days: number) => new Date(now - days * DAY).toISOString();
   const dateOnly = (offsetDays: number) => new Date(now + offsetDays * DAY).toISOString().slice(0, 10);
 
-  const org = { id: newId(), name: DEMO_ORG_NAME, storageProvider: "local" as const, mfaPolicy: "off" as const, allowedDomains: ["harbourview.example"] };
+  const org = { id: newId(), name: DEMO_ORG_NAME, storageProvider: "local" as const, mfaPolicy: "off" as const, clientLeadsInvite: false, allowedDomains: ["harbourview.example"] };
   const templateId = newId();
 
   const users: DemoUser[] = [];

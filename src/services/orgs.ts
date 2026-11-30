@@ -120,3 +120,24 @@ export async function listStorageConnections(pool: Pool, userId: string) {
   return withUser(pool, userId, (c) =>
     c.query("SELECT id, provider, account_label, status FROM storage_connections ORDER BY provider").then((r) => r.rows));
 }
+
+/** Whether a client's lead may invite and manage the other people at their own client (migration 018). Off unless the
+ *  organisation admin turns it on. `clientLeads` is how many active client leads that covers right now. */
+export interface ClientPeoplePolicy { clientLeadsInvite: boolean; clientLeads: number }
+
+export async function getClientPeoplePolicy(pool: Pool, userId: string): Promise<ClientPeoplePolicy> {
+  const row = await withUser(pool, userId, async (c) => {
+    try { return (await c.query("SELECT * FROM client_people_policy_get()")).rows[0]; } catch (e) { throw mapDbError(e); }
+  });
+  // The database gives anyone but an organisation admin no row at all.
+  if (!row) throw new AppError("Only an organisation admin can see or change this setting.", 403, "FORBIDDEN_ROLE");
+  return { clientLeadsInvite: row.out_client_leads_invite as boolean, clientLeads: row.out_client_leads as number };
+}
+
+/** Turns "client leads may invite their own team" on or off. The database checks who is asking and writes the audit entry. */
+export async function setClientLeadsInvite(pool: Pool, userId: string, on: boolean): Promise<ClientPeoplePolicy> {
+  await withUser(pool, userId, async (c) => {
+    try { await c.query("SELECT org_set_client_leads_invite($1)", [on]); } catch (e) { throw mapDbError(e); }
+  });
+  return getClientPeoplePolicy(pool, userId);
+}

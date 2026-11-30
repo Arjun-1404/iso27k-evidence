@@ -167,3 +167,12 @@ export function dashboardSummary(rows: DashboardRow[], today: string): Dashboard
     bySection: [...sections.entries()].sort(([, a], [, b]) => a.order - b.order).map(([section, s]) => ({ section, applicable: s.applicable, accepted: s.accepted })),
   };
 }
+
+// ---- the Tenants overview (services/overview.ts) ------------------------------------------------------------------------
+
+/** The cycle a client is shown at: the newest one still in progress, else the newest closed one (same order as the real query). */
+export function currentCycle<T extends { status: "in_progress" | "closed"; createdAt: string; id: string }>(audits: T[]): T | null {
+  const sorted = [...audits].sort((a, b) =>
+    (a.status === b.status ? 0 : a.status === "in_progress" ? -1 : 1) || (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0) || (a.id < b.id ? -1 : 1));
+  return sorted[0] ?? null;
+}

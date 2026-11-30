@@ -9,6 +9,9 @@ export interface DemoOrg {
   name: string;
   storageProvider: ChoosableStorage;
   mfaPolicy: MfaPolicy;
+  /** May a client's lead invite and manage their own client's people? Off until the organisation admin turns it on
+   *  (018). Missing in a state saved before it existed, which also means off. */
+  clientLeadsInvite?: boolean;
   /** Email domains the organisation's own staff may use. */
   allowedDomains: string[];
 }

@@ -75,7 +75,10 @@ export function roleRoutes(): Route[] {
       method: "GET", path: "/me/access",
       handle: ({ api, user }) => {
         const role = user.customRoleId ? api.customRole(user.customRoleId) : undefined;
-        return { json: { role: user.role, customRole: role ? { id: role.id, name: role.name } : null, denied: role ? [...role.denied] : [] } };
+        const denied: Permission[] = role ? [...role.denied] : [];
+        // 018: a client lead can't manage people while the organisation has that switched off (listed once, after the role's own).
+        if (!denied.includes("manage_people") && !api.allows(user, "manage_people")) denied.push("manage_people");
+        return { json: { role: user.role, customRole: role ? { id: role.id, name: role.name } : null, denied } };
       },
     },
     {

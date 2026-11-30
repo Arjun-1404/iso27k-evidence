@@ -89,6 +89,39 @@ export interface Tenant {
   storageRootId: string | null;
 }
 
+/** One client as the firm's staff see it in the Tenants table: its people, its current cycle and where the controls stand. */
+export interface TenantOverviewRow {
+  tenantId: string;
+  name: string;
+  status: "active" | "archived";
+  /** Client people who can sign in now, and those invited who have not yet. People switched off are not counted. */
+  peopleActive: number;
+  peopleInvited: number;
+  /** The cycle the numbers are about (the newest one in progress, else the newest closed one); null while there is none. */
+  cycle: { id: string; name: string; status: "in_progress" | "closed" } | null;
+  cyclesTotal: number;
+  /** Counts leave out controls marked not applicable. */
+  applicable: number;
+  accepted: number;
+  notDone: number;
+  overdue: number;
+  /** Submitted by the client or under review: waiting for the firm. */
+  waitingForReview: number;
+  completionPct: number;
+}
+
+/** How far one client person has got in their client's current cycle. */
+export interface PersonProgress {
+  userId: string;
+  tenantId: string;
+  email: string;
+  fullName: string | null;
+  role: Role;
+  status: "invited" | "active" | "disabled";
+  assigned: number;
+  accepted: number;
+}
+
 export interface OrgUser {
   id: string;
   email: string;
@@ -137,6 +170,10 @@ export interface OrgMfaPolicy {
   staff: MfaPolicyCounts;
   everyone: MfaPolicyCounts;
 }
+
+/** Whether a client's lead may invite and manage the other people at their own client. Off unless an organisation admin
+ *  turns it on. `clientLeads` is how many active client leads that covers right now. Organisation admins only. */
+export interface ClientPeoplePolicy { clientLeadsInvite: boolean; clientLeads: number }
 
 /** What a successful password change hands back: the one fresh session the person carries on with. */
 export interface SessionResult { token: string; userId: string; role: string; tenantId?: string | null }

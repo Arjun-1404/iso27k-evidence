@@ -37,8 +37,10 @@ async function insertUser(c: Pool, org: string, tenant: string | null, email: st
  */
 export async function makeWorld(): Promise<World> {
   const tag = randomUUID().slice(0, 8);
+  // The test worlds switch "client leads may invite their own team" ON (the real default is off, from migration 018), because
+  // many tests are about what a client lead does once the firm has allowed it. tests/72 covers the switch itself, off and on.
   const mkOrg = async (n: string, dom: string) =>
-    (await adminPool.query("INSERT INTO orgs (name, allowed_domains) VALUES ($1,$2) RETURNING id", [n, [dom]])).rows[0].id as string;
+    (await adminPool.query("INSERT INTO orgs (name, allowed_domains, client_leads_invite) VALUES ($1,$2,true) RETURNING id", [n, [dom]])).rows[0].id as string;
   const orgA = await mkOrg(`Org A ${tag}`, `audit-a-${tag}.test`);
   const orgB = await mkOrg(`Org B ${tag}`, `audit-b-${tag}.test`);
   const mkTenant = async (org: string, n: string, dom: string) =>

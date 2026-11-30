@@ -9,6 +9,7 @@ import type { MfaEnrollment } from "../api/types";
 import { field, primary, secondary } from "./security/styles";
 import { ChangePasswordCard } from "./security/ChangePasswordCard";
 import { OrgPolicyCard } from "./security/OrgPolicyCard";
+import { ClientPeopleCard } from "./security/ClientPeopleCard";
 
 type Mode = "idle" | "enroll-password" | "enroll-scan" | "recovery-codes" | "disable" | "regenerate";
 
@@ -281,6 +282,7 @@ export function SecurityPage() {
 
         {status && !mustSetUp && <ChangePasswordCard twoStepOn={status.enabled} />}
         {status && !mustSetUp && isAdmin && <OrgPolicyCard adminHasTwoStep={status.enabled} />}
+        {status && !mustSetUp && isAdmin && <ClientPeopleCard />}
       </div>
     </AppShell>
   );

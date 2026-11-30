@@ -2,15 +2,23 @@ import { useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { usePlatformOwner } from "../api/PlatformOwnerProvider";
+import { useAccess } from "../api/AccessProvider";
+import { PAGE_ROLES } from "../auth/pageAccess";
+import type { Permission } from "../api/types";
 
-interface NavItem { to: string; label: string; /** If set, only these roles see the link. */ roles?: string[]; /** Only the owner of this installation sees the link. */ ownerOnly?: boolean }
+interface NavItem {
+  to: string; label: string;
+  /** If set, only these roles see the link. */ roles?: string[];
+  /** Only the owner of this installation sees the link. */ ownerOnly?: boolean;
+  /** If set, the link is there only while the person has this ability (courtesy: the server decides either way). */ needs?: Permission;
+}
 
 const AUDITOR_NAV: NavItem[] = [
   { to: "/dashboard", label: "Dashboard" },
-  { to: "/tenants", label: "Tenants" },
-  { to: "/controls", label: "Controls" },
-  { to: "/audit-log", label: "Audit log" },
-  { to: "/users", label: "Users" },
+  { to: "/tenants", label: "Tenants", roles: [...PAGE_ROLES.tenants] },
+  { to: "/controls", label: "Controls", roles: [...PAGE_ROLES.controls] },
+  { to: "/audit-log", label: "Audit log", roles: [...PAGE_ROLES.auditLog] },
+  { to: "/users", label: "Users", roles: [...PAGE_ROLES.users] },
   { to: "/roles", label: "Roles", roles: ["org_admin"] },
   { to: "/settings/integrations", label: "Integrations", roles: ["org_admin"] },
   { to: "/settings/server", label: "Server settings", ownerOnly: true },
@@ -19,6 +27,7 @@ const AUDITOR_NAV: NavItem[] = [
 const TENANT_NAV: NavItem[] = [
   { to: "/my-controls", label: "My controls" },
   { to: "/dashboard", label: "Dashboard" },
+  { to: "/team", label: "My team", roles: [...PAGE_ROLES.team], needs: "manage_people" },
   { to: "/settings/security", label: "Security" },
 ];
 const AUDITOR_ROLES = new Set(["org_admin", "lead_auditor", "auditor", "read_only", "dashboard_only"]);
@@ -26,11 +35,13 @@ const AUDITOR_ROLES = new Set(["org_admin", "lead_auditor", "auditor", "read_onl
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout, mfaSetupRequired } = useAuth();
   const isOwner = usePlatformOwner() === true;
+  const { can, loaded: accessKnown } = useAccess();
   const isAuditorSide = user ? AUDITOR_ROLES.has(user.role) : true;
   // While the organisation's two-step requirement is unmet, every other page would only send the person back here.
   const nav = (isAuditorSide ? AUDITOR_NAV : TENANT_NAV)
     .filter((item) => !item.roles || (user && item.roles.includes(user.role)))
     .filter((item) => !item.ownerOnly || isOwner)
+    .filter((item) => !item.needs || (accessKnown && can(item.needs)))
     .filter((item) => !mfaSetupRequired || item.to === "/settings/security");
 
   // On a phone-sized screen the menu is hidden behind a button and slides over the page; from "md" up it is the usual side panel.
