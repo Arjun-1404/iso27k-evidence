@@ -1596,39 +1596,3 @@ the EICAR string, passed ordinary files, reported a file over the size cap as un
 was listening. What the tests cannot show is how a *particular* provider (Microsoft 365, SES, ...) or ClamAV with the
 full signature set on *your* machine behaves — after deploying, send yourself an invite and use **Check the scanner**
 and the EICAR upload test above to confirm both ends.
-
-**The live demo** (see [The live demo](#the-live-demo)) is a separate, simulated implementation of the server's rules, so it
-is not evidence about the real server, and it can drift from it. What was checked: its own tests (about 170, including the guided tour, driving the real
-web app's screens and its real API client against it: every role, review, upload and download, closing a cycle, two-step
-sign-in with RFC 6238 vectors, lock-outs, the sample data against the real ISO 27001:2022 list), a build check that the real
-web app contains none of it, and manual runs in real Chromium (served from a sub-folder, the way GitHub Pages serves it, at
-laptop width and an emulated 390 px phone screen, with no sideways scrolling, console errors or requests to any other
-address). Those browser runs used a throwaway Playwright script that is not part of this repository. The redesigned dashboard, the controls grid and the tour were checked the same way (14 November 2026) as the lead auditor, the client lead and a client contributor, with the tour's two person-switching buttons and a tile opening its control. What was not: Safari,
-Firefox and a real phone. The Pages workflow has since run on GitHub (13 November 2026) and published the site.
-
-Also worth knowing, found while writing the demo and left as it is: a read-only client user (viewer) can start an upload on the
-real server and is only refused when the file is recorded; and the server's emails, its default storage folder name and the authenticator-app label still say
-"Evidence Portal" rather than the repository's new name.
-
-**The name.** `iso27k-evidence` is the name of the GitHub repository; whether it is free on npm or as a domain has not
-been checked. Check before relying on it.
-
-## Not yet built
-
-- **The evidence integrity check has no screen.** The server can run it (`POST /audits/:id/integrity-check`), but there is no
-  button for it in the web app yet and nothing runs it on a schedule.
-- **A rejected control's reason isn't shown to the client** on **My controls**. It is recorded with the rejection and the
-  auditor can also comment on the control, which the client does see.
-- Passkeys / security keys. (Text-message codes are deliberately not offered: they are the weakest option.)
-- A per-person "trusted device" memory for two-step sign-in (every sign-in asks for the code).
-- Making a closed audit cycle's folder read-only in Google Drive itself (see
-  [Closing an audit cycle](#closing-an-audit-cycle)). The portal-side lock is built and tested.
-- SharePoint (planned next), and real external OIDC (Auth0 etc.) — OIDC has a tested fake standing in.
-- Live round trips to Google and a real mail provider: each is tested against fakes that speak the real protocol, but
-  neither has been run against the real thing with real credentials. This includes the Drive trash call used to quarantine
-  infected files. The ClamAV client has been run once against a real daemon on Linux (see Testing), not on Windows.
-- Building and running the Docker images (see the note under [4. Linux (with Docker)](#4-linux-with-docker)).
-- Running the tests on macOS or Windows. On GitHub's Linux machines, `npm run verify` (the Verify workflow, including the
-  S3 tests against a real moto server) and the Live demo workflow both passed on 13 November 2026; the weekly
-  deliberate-breakage workflow (`mutation.yml`) has not been run there yet.
-- An independent security review / penetration test. The author's own review is described under [Security](#security).
